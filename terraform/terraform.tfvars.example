@@ -1,0 +1,26 @@
+# =============================================================================
+# Terraform Example Configuration
+# =============================================================================
+# Copy this file to terraform.tfvars and update with your values
+# =============================================================================
+
+# AWS Configuration
+aws_region = "eu-west-1"
+environment = "dev"
+
+# Instance Configuration
+instance_type = "t3.micro"  # Free Tier eligible
+key_pair_name = "multicontainer-lab"  # Must exist in AWS
+
+# Security - CHANGE THESE TO YOUR IP!
+admin_ip_whitelist = [
+  "YOUR_IP_HERE/32"  # Replace with your IP address
+]
+
+app_ip_whitelist = [
+  "YOUR_IP_HERE/32"  # Replace with your IP address
+]
+
+# Project Configuration
+project_name = "multi-container-app"
+owner        = "YourName"

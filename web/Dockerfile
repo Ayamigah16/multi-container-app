@@ -30,9 +30,10 @@ RUN apk add --no-cache \
 # Copy and install Python dependencies
 COPY requirements.txt .
 
-# Install Python packages to a local directory
-RUN pip install --no-cache-dir --upgrade pip==24.0 && \
-    pip install --no-cache-dir --user -r requirements.txt
+# Install Python packages to /opt/venv
+RUN python -m venv /opt/venv && \
+    /opt/venv/bin/pip install --no-cache-dir --upgrade pip==24.0 && \
+    /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime - Minimal production image
@@ -56,11 +57,11 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
-# Copy Python packages from builder stage
-COPY --from=builder --chown=appuser:appgroup /root/.local /home/appuser/.local
+# Copy Python virtual environment from builder stage
+COPY --from=builder /opt/venv /opt/venv
 
-# Make sure scripts in .local are in PATH
-ENV PATH=/home/appuser/.local/bin:$PATH
+# Use the virtual environment
+ENV PATH=/opt/venv/bin:$PATH
 
 # Copy application files with correct ownership
 COPY --chown=appuser:appgroup app.py .
