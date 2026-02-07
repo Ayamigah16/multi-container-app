@@ -1,0 +1,7 @@
+# Flask web framework - pinned versions for security
+Flask==3.0.0
+mysql-connector-python==8.2.0
+Werkzeug==3.0.1
+
+# Additional production dependencies
+gunicorn==21.2.0
