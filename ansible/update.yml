@@ -1,0 +1,15 @@
+---
+# Playbook for updating application (without rebuilding)
+# Usage: ansible-playbook -i inventory/hosts update.yml
+
+- name: Update Multi-Container Application
+  hosts: web_servers
+  become: no
+  gather_facts: yes
+
+  vars:
+    deploy_action: update
+
+  roles:
+  - role: app_deploy
+    tags: [ 'update' ]

@@ -1,0 +1,22 @@
+# =============================================================================
+# Ansible Inventory Example
+# =============================================================================
+# This file shows the structure. The actual inventory uses environment variables
+# from .env.ansible which is auto-generated from Terraform outputs.
+#
+# To generate .env.ansible:
+#   1. Run: ./sync-terraform-outputs.sh
+#   2. This will fetch values from Terraform and create .env.ansible
+#   3. Run Ansible commands: ./ansible.sh <command>
+# =============================================================================
+
+[web_servers]
+# Environment variable substitution is used in the actual hosts file:
+# app_server ansible_host=${ANSIBLE_HOST} ansible_user=${ANSIBLE_USER} ansible_ssh_private_key_file=${ANSIBLE_SSH_KEY}
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+app_name=multi-container-app
+app_port=5000
+db_port=3306
+environment=production

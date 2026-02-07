@@ -1,0 +1,42 @@
+---
+# Playbook for deploying the application
+# Usage: ansible-playbook -i inventory/hosts deploy.yml
+
+- name: Deploy Multi-Container Application
+  hosts: web_servers
+  become: no
+  gather_facts: yes
+
+  pre_tasks:
+  - name: Display deployment information
+    ansible.builtin.debug:
+      msg: "Deploying {{ app_name }} to {{ inventory_hostname }}"
+
+  roles:
+  - role: app_deploy
+    tags: [ 'deploy' ]
+
+  post_tasks:
+  - name: Run application tests
+    ansible.builtin.uri:
+      url: "http://{{ ansible_host }}:{{ app_port }}/users"
+      method: GET
+      status_code: 200
+    register: test_result
+    delegate_to: localhost
+
+  - name: Display test results
+    ansible.builtin.debug:
+      msg: "Application is responding correctly!"
+    when: test_result.status == 200
+
+  - name: Display access information
+    ansible.builtin.debug:
+      msg:
+      - "=========================================="
+      - "Application deployed successfully!"
+      - "=========================================="
+      - "Access URL: http://{{ ansible_host }}:{{ app_port }}"
+      - "Health Check: http://{{ ansible_host }}:{{ app_port }}/health"
+      - "API Endpoint: http://{{ ansible_host }}:{{ app_port }}/users"
+      - "=========================================="

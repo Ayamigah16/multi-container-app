@@ -1,0 +1,13 @@
+---
+# Complete end-to-end playbook (setup + deploy)
+# Usage: ansible-playbook -i inventory/hosts site.yml
+
+- name: Complete Setup and Deployment
+  hosts: web_servers
+  
+  tasks:
+    - name: Import setup playbook
+      ansible.builtin.import_playbook: setup.yml
+
+    - name: Import deploy playbook
+      ansible.builtin.import_playbook: deploy.yml

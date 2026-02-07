@@ -1,0 +1,42 @@
+---
+# Playbook for checking application status
+# Usage: ansible-playbook -i inventory/hosts status.yml
+
+- name: Check Application Status
+  hosts: web_servers
+  become: no
+  gather_facts: no
+
+  tasks:
+  - name: Check if containers are running
+    community.docker.docker_container_info:
+      name: "{{ item }}"
+    loop:
+    - multi-container-app-web-1
+    - multi-container-app-db-1
+    register: container_info
+
+  - name: Display container status
+    ansible.builtin.debug:
+      msg: "Container {{ item.item }} is {{ 'running' if item.container.State.Running else 'not running' }}"
+    loop: "{{ container_info.results }}"
+    when: item.container is defined
+
+  - name: Check application health
+    ansible.builtin.uri:
+      url: "http://localhost:{{ app_port }}/health"
+      return_content: yes
+    register: health_check
+
+  - name: Display health status
+    ansible.builtin.debug:
+      var: health_check.json
+
+  - name: Get container logs (last 20 lines)
+    ansible.builtin.command: docker logs --tail 20 multi-container-app-web-1
+    register: app_logs
+    changed_when: false
+
+  - name: Display recent logs
+    ansible.builtin.debug:
+      var: app_logs.stdout_lines

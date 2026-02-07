@@ -1,0 +1,21 @@
+---
+# Example group variables for production environment
+# Customize these values for your environment
+
+# Application configuration
+app_name: multi-container-app
+app_port: 5000
+environment: production
+
+# Git repository (if using git-based deployment)
+# git_repo: "https://github.com/yourusername/multi-container-app.git"
+git_branch: main
+
+# Deployment settings
+deploy_action: deploy  # 'deploy' or 'update'
+
+# Security settings
+disable_password_auth: true
+
+# Docker configuration
+docker_compose_version: "2.24.5"

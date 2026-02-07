@@ -1,0 +1,25 @@
+---
+# Main playbook for initial setup of EC2 instance
+# Usage: ansible-playbook -i inventory/hosts setup.yml
+
+- name: Setup EC2 Instance for Multi-Container Application
+  hosts: web_servers
+  become: yes
+  gather_facts: yes
+
+  pre_tasks:
+  - name: Display target host information
+    ansible.builtin.debug:
+      msg: "Setting up {{ inventory_hostname }} ({{ ansible_host }})"
+
+  roles:
+  - role: security
+    tags: [ 'security' ]
+
+  - role: docker
+    tags: [ 'docker' ]
+
+  post_tasks:
+  - name: Display completion message
+    ansible.builtin.debug:
+      msg: "EC2 instance setup completed. Ready for application deployment."

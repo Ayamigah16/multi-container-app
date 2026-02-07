@@ -1,0 +1,6 @@
+---
+# Security role default variables
+
+app_port: 5000
+disable_password_auth: false
+# ssh_port: 22  # Uncomment to change SSH port

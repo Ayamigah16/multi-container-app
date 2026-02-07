@@ -1,0 +1,99 @@
+---
+# Security Role - Hardening and security configurations
+
+- name: Install EPEL repository (required for fail2ban on Amazon Linux 2)
+  ansible.builtin.yum:
+    name: 
+      - amazon-linux-extras
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Enable EPEL repository
+  ansible.builtin.command: amazon-linux-extras install epel -y
+  when: ansible_os_family == "RedHat"
+  changed_when: false
+  failed_when: false
+
+- name: Install security packages
+  ansible.builtin.yum:
+    name:
+      - firewalld
+      - fail2ban
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Start and enable firewalld
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: yes
+
+- name: Configure firewall - Allow SSH
+  ansible.builtin.command: firewall-cmd --permanent --add-service=ssh
+  register: fw_ssh
+  changed_when: "'ALREADY_ENABLED' not in fw_ssh.stderr"
+  failed_when: fw_ssh.rc != 0 and 'ALREADY_ENABLED' not in fw_ssh.stderr
+
+- name: Configure firewall - Allow application port
+  ansible.builtin.command: firewall-cmd --permanent --add-port={{ app_port }}/tcp
+  register: fw_app
+  changed_when: "'ALREADY_ENABLED' not in fw_app.stderr"
+  failed_when: fw_app.rc != 0 and 'ALREADY_ENABLED' not in fw_app.stderr
+
+- name: Reload firewall rules
+  ansible.builtin.command: firewall-cmd --reload
+  when: fw_ssh.changed or fw_app.changed
+  changed_when: true
+
+- name: Disable root login via SSH
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin'
+    line: 'PermitRootLogin no'
+    state: present
+  notify: Restart sshd
+
+- name: Disable password authentication (use SSH keys only)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication'
+    line: 'PasswordAuthentication no'
+    state: present
+  notify: Restart sshd
+  when: disable_password_auth | default(false)
+
+- name: Set SSH port (optional)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?Port'
+    line: "Port {{ ssh_port | default(22) }}"
+    state: present
+  notify: Restart sshd
+  when: ssh_port is defined and ssh_port != 22
+
+- name: Configure automatic security updates
+  ansible.builtin.yum:
+    name: yum-cron
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Enable automatic security updates
+  ansible.builtin.systemd:
+    name: yum-cron
+    state: started
+    enabled: yes
+  when: ansible_os_family == "RedHat"
+
+- name: Set kernel parameters for security
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: yes
+  loop:
+    - { name: 'net.ipv4.conf.all.rp_filter', value: '1' }
+    - { name: 'net.ipv4.conf.default.rp_filter', value: '1' }
+    - { name: 'net.ipv4.icmp_echo_ignore_broadcasts', value: '1' }
+    - { name: 'net.ipv4.conf.all.accept_source_route', value: '0' }
+    - { name: 'net.ipv4.conf.default.accept_source_route', value: '0' }
+    - { name: 'net.ipv4.tcp_syncookies', value: '1' }

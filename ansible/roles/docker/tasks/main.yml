@@ -1,0 +1,58 @@
+---
+# Docker Role - Install and configure Docker
+
+- name: Update system packages
+  ansible.builtin.yum:
+    name: '*'
+    state: latest
+    update_cache: yes
+  when: ansible_os_family == "RedHat"
+
+- name: Install required packages
+  ansible.builtin.yum:
+    name:
+      - docker
+      - git
+      - python3-pip
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Uninstall incompatible urllib3
+  ansible.builtin.pip:
+    name:
+      - urllib3
+    state: absent
+    executable: pip3
+
+- name: Install Docker Python library with compatible urllib3
+  ansible.builtin.pip:
+    name:
+      - "urllib3==1.26.18"
+      - docker
+      - docker-compose
+    state: present
+    executable: pip3
+
+- name: Start and enable Docker service
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Add user to docker group
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: yes
+  notify: Reset ssh connection
+
+- name: Check Docker Compose installation
+  ansible.builtin.command: docker-compose version
+  register: compose_version
+  changed_when: false
+  failed_when: false
+
+- name: Display Docker Compose version
+  ansible.builtin.debug:
+    msg: "Docker Compose version: {{ compose_version.stdout }}"
+  when: compose_version.rc == 0

@@ -1,0 +1,21 @@
+---
+# Playbook for stopping the application
+# Usage: ansible-playbook -i inventory/hosts stop.yml
+
+- name: Stop Multi-Container Application
+  hosts: web_servers
+  become: no
+  gather_facts: no
+
+  tasks:
+  - name: Stop containers
+    community.docker.docker_compose:
+      project_src: "{{ app_dir }}"
+      state: absent
+    vars:
+      app_dir: "/home/{{ ansible_user }}/{{ app_name }}"
+      app_name: multi-container-app
+
+  - name: Confirm containers stopped
+    ansible.builtin.debug:
+      msg: "Application containers have been stopped"

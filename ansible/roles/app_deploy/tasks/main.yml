@@ -1,0 +1,128 @@
+---
+# Application Deployment Role
+
+- name: Create application directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0755'
+
+- name: Clone or update application repository
+  ansible.builtin.git:
+    repo: "{{ git_repo }}"
+    dest: "{{ app_dir }}"
+    version: "{{ git_branch }}"
+    force: yes
+  when: git_repo is defined
+
+- name: Copy application files (if not using git)
+  ansible.builtin.synchronize:
+    src: "{{ playbook_dir }}/../"
+    dest: "{{ app_dir }}"
+    delete: yes
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=ansible"
+      - "--exclude=terraform"
+      - "--exclude=.github"
+      - "--exclude=logs"
+      - "--exclude=screenshots"
+      - "--exclude=*.md"
+  when: git_repo is not defined
+
+- name: Create .env file from template
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0600'
+
+- name: Create logs directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}/logs"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0755'
+
+- name: Fix urllib3 compatibility issue
+  ansible.builtin.pip:
+    name:
+      - "urllib3==1.26.18"
+    state: forcereinstall
+    executable: pip3
+  become: yes
+
+- name: Stop existing containers
+  ansible.builtin.command:
+    cmd: docker-compose down
+    chdir: "{{ app_dir }}"
+  ignore_errors: yes
+  changed_when: true
+
+- name: Pull latest images
+  ansible.builtin.command:
+    cmd: docker-compose pull
+    chdir: "{{ app_dir }}"
+  when: deploy_action == 'update'
+  changed_when: true
+
+- name: Build and start containers (deploy)
+  ansible.builtin.command:
+    cmd: docker-compose up -d --build
+    chdir: "{{ app_dir }}"
+  register: docker_output
+  changed_when: true
+  when: deploy_action == 'deploy'
+
+- name: Start containers (update)
+  ansible.builtin.command:
+    cmd: docker-compose up -d
+    chdir: "{{ app_dir }}"
+  register: docker_output
+  changed_when: true
+  when: deploy_action == 'update'
+
+- name: Wait for containers to initialize
+  ansible.builtin.pause:
+    seconds: 5
+
+- name: Check container status
+  ansible.builtin.command:
+    cmd: docker-compose ps
+    chdir: "{{ app_dir }}"
+  register: container_status
+  changed_when: false
+
+- name: Display container status
+  ansible.builtin.debug:
+    msg: "{{ container_status.stdout_lines }}"
+
+- name: Check web container logs
+  ansible.builtin.command:
+    cmd: docker-compose logs --tail=20 web
+    chdir: "{{ app_dir }}"
+  register: web_logs
+  changed_when: false
+  failed_when: false
+
+- name: Display web container logs (sanitized)
+  ansible.builtin.debug:
+    msg: "{{ web_logs.stdout_lines | select('search', 'flask_app') | map('regex_replace', '\\x1b\\[[0-9;]+m', '') | list }}"
+
+- name: Wait for application to be ready
+  ansible.builtin.uri:
+    url: "http://localhost:{{ app_port }}/health"
+    status_code: 200
+  register: result
+  until: result.status == 200
+  retries: 15
+  delay: 2
+  failed_when: false
+
+- name: Display deployment status
+  ansible.builtin.debug:
+    msg: "{{ 'Application deployed successfully and is healthy!' if result.status == 200 else 'Application deployed but health check failed. Check container logs above.' }}"

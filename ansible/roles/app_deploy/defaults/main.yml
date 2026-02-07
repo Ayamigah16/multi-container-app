@@ -1,0 +1,22 @@
+---
+# Application deployment default variables
+
+app_name: multi-container-app
+app_dir: "/home/{{ ansible_user }}/{{ app_name }}"
+app_port: 5000
+db_port: 3306
+
+# Git configuration (optional)
+# git_repo: "https://github.com/yourusername/multi-container-app.git"
+git_branch: main
+
+# Deployment action: 'deploy' (build images) or 'update' (pull images)
+deploy_action: deploy
+
+# Environment variables
+mysql_root_password: "{{ vault_mysql_root_password | default('changeme_root_password_123') }}"
+mysql_database: appdb
+mysql_user: appuser
+mysql_password: "{{ vault_mysql_password | default('changeme_user_password_456') }}"
+mysql_host: db
+flask_env: production
